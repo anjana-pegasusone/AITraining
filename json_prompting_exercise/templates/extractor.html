@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Field Extractor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/extractor.css') }}">
+</head>
+<body>
+    <h1>Field Extractor</h1>
+    
+    <div class="container">
+        <!-- Input Section -->
+        <div class="input-section">
+            <h2>Input Text</h2>
+            <form id="extractForm">
+                <textarea id="inputText" name="input_text" class="text-input" placeholder="Paste your text here for field extraction..."></textarea>
+                <div class="button-group">
+                    <button type="submit" class="extract-btn">Extract Fields</button>
+                    <button type="button" class="clear-btn" onclick="clearFields()">Clear</button>
+                </div>
+                <div id="errorMessage" class="error-message"></div>
+            </form>
+        </div>
+
+        <!-- Output Section -->
+        <div class="output-section">
+            <h2>Extracted Fields</h2>
+            
+            <!-- Customer Info -->
+            <div class="field-group">
+                <h3>Customer Information</h3>
+                <div class="field">
+                    <label>Customer Code:</label>
+                    <input type="text" name="customer_code" readonly>
+                </div>
+                <div class="field">
+                    <label>Customer Name:</label>
+                    <input type="text" name="customer_name" readonly>
+                </div>
+                <div class="field">
+                    <label>Zone:</label>
+                    <input type="text" name="zone" readonly>
+                </div>
+            </div>
+
+            <!-- GPS Location -->
+            <div class="field-group">
+                <h3>GPS Location</h3>
+                <div class="field">
+                    <label>Latitude:</label>
+                    <input type="number" name="latitude" step="any" readonly>
+                </div>
+                <div class="field">
+                    <label>Longitude:</label>
+                    <input type="number" name="longitude" step="any" readonly>
+                </div>
+            </div>
+
+            <!-- Address -->
+            <div class="field-group">
+                <h3>Address</h3>
+                <div class="field">
+                    <label>Building Number:</label>
+                    <input type="text" name="building_number" readonly>
+                </div>
+                <div class="field">
+                    <label>Flat Number:</label>
+                    <input type="text" name="flat_number" readonly>
+                </div>
+                <div class="field">
+                    <label>Street Number:</label>
+                    <input type="text" name="street_number" readonly>
+                </div>
+            </div>
+
+            <!-- Request Details -->
+            <div class="field-group">
+                <h3>Request Details</h3>
+                <div class="field">
+                    <label>Water Delivery:</label>
+                    <input type="number" name="water_delivery" readonly>
+                </div>
+                <div class="field">
+                    <label>Coupon Delivery:</label>
+                    <input type="number" name="coupon_delivery" readonly>
+                </div>
+                <div class="field checkbox-field">
+                    <input type="checkbox" name="offers_requested" disabled>
+                    <label>Offers Requested</label>
+                </div>
+                <div class="field">
+                    <label>Description:</label>
+                    <textarea name="description" rows="3" readonly></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('extractForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const inputText = document.getElementById('inputText').value.trim();
+            const errorDiv = document.getElementById('errorMessage');
+            
+            if (!inputText) {
+                showError('Please enter text to extract');
+                return;
+            }
+            
+            // Clear previous errors
+            errorDiv.textContent = '';
+            
+            // Show loading state
+            const submitBtn = document.querySelector('.extract-btn');
+            const originalText = submitBtn.textContent;
+            submitBtn.textContent = 'Extracting...';
+            submitBtn.disabled = true;
+            
+            try {
+                const formData = new FormData();
+                formData.append('input_text', inputText);
+                
+                const response = await fetch('/extract', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    populateFields(result.data);
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Network error. Please try again.');
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+        
+        function populateFields(data) {
+            // Customer Information
+            document.querySelector('input[name="customer_code"]').value = data.customer_code || '';
+            document.querySelector('input[name="customer_name"]').value = data.customer_name || '';
+            document.querySelector('input[name="zone"]').value = data.zone || '';
+            
+            // GPS Location
+            document.querySelector('input[name="latitude"]').value = data.gps_location?.latitude || '';
+            document.querySelector('input[name="longitude"]').value = data.gps_location?.longitude || '';
+            
+            // Address
+            document.querySelector('input[name="building_number"]').value = data.address?.building_number || '';
+            document.querySelector('input[name="flat_number"]').value = data.address?.flat_number || '';
+            document.querySelector('input[name="street_number"]').value = data.address?.street_number || '';
+            
+            // Request Details
+            document.querySelector('input[name="water_delivery"]').value = data.request?.water_delivery || '';
+            document.querySelector('input[name="coupon_delivery"]').value = data.request?.coupon_delivery || '';
+            document.querySelector('input[name="offers_requested"]').checked = data.request?.offers_requested || false;
+            document.querySelector('textarea[name="description"]').value = data.request?.description || '';
+        }
+        
+        function clearFields() {
+            // Clear input text
+            document.getElementById('inputText').value = '';
+            
+            // Clear all output fields
+            document.querySelectorAll('.output-section input, .output-section textarea').forEach(field => {
+                if (field.type === 'checkbox') {
+                    field.checked = false;
+                } else {
+                    field.value = '';
+                }
+            });
+            
+            // Clear error message
+            document.getElementById('errorMessage').textContent = '';
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+        }
+    </script>
+</body>
+</html>
